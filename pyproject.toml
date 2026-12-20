@@ -1,0 +1,33 @@
+[project]
+name = "redline"
+version = "0.1.0"
+description = "RedLine — Enterprise Voice Red-Teaming NPC for Twilio Voice AI Hackathon"
+readme = "README.md"
+authors = [
+    { name = "NLagwal", email = "NLagwal@proton.me" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai>=3.12.0",
+    "python-dotenv>=1.2.4",
+    "twilio-agent-connect[server]>=2.8.0",
+]
+
+[project.scripts]
+redline = "redline:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

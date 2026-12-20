@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RedLine — Voice Red-Teaming NPC</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111827;
+      --panel-2: #0f172a;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --blue: #60a5fa;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #172036 0%, var(--bg) 45%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+    }
+    header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(11, 15, 23, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #ef4444, #7f1d1d);
+      display: grid; place-items: center; font-weight: 800; color: #fff;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.35);
+    }
+    h1 { font-size: 17px; margin: 0; letter-spacing: 0.2px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .pill {
+      font-size: 12px; color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px; background: var(--panel-2);
+      white-space: nowrap;
+    }
+    .pill.live { color: var(--green); border-color: rgba(34, 197, 94, 0.4); }
+    .pill.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); }
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+      gap: 20px;
+      padding: 22px;
+      max-width: 1460px;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(15, 23, 42, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+    }
+    .card h2 { font-size: 14px; margin: 0 0 12px; color: #f3f4f6; letter-spacing: 0.3px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+    input[type="tel"], select {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid #2b384e; background: #0b1220; color: var(--text);
+      font-size: 14px; outline: none;
+    }
+    input[type="tel"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(96,165,250,0.14); }
+    .opt-in {
+      display: flex; gap: 10px; align-items: flex-start; margin-top: 14px;
+      padding: 11px 12px; border-radius: 10px; background: #0b1220;
+      border: 1px solid #2b384e; font-size: 12px; color: #cbd5e1; line-height: 1.45;
+    }
+    .opt-in input { margin-top: 2px; accent-color: var(--red); width: 15px; height: 15px; }
+    button {
+      width: 100%; margin-top: 14px; padding: 12px 14px; border: 0;
+      border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px;
+      color: white; background: linear-gradient(135deg, #dc2626, #991b1b);
+      box-shadow: 0 8px 18px rgba(220, 38, 38, 0.22);
+      transition: transform .08s ease, opacity .15s ease;
+    }
+    button:hover { opacity: .95; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .status { margin-top: 12px; font-size: 12px; min-height: 18px; color: var(--muted); }
+    .status.ok { color: var(--green); }
+    .status.err { color: var(--red); }
+    .phases {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 16px;
+    }
+    .phase {
+      text-align: center; font-size: 10px; letter-spacing: .4px; padding: 8px 4px;
+      border-radius: 8px; border: 1px solid var(--border); color: var(--muted);
+      background: #0b1220; font-weight: 600;
+    }
+    .phase.active { color: #fff; border-color: var(--red); background: rgba(239,68,68,.16); box-shadow: 0 0 16px rgba(239,68,68,.2); }
+    .phase.done { color: var(--green); border-color: rgba(34,197,94,.4); }
+    .meta { margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+    .meta b { color: #e5e7eb; font-weight: 600; }
+    .transcript {
+      height: 540px; overflow-y: auto; display: flex; flex-direction: column;
+      gap: 10px; padding-right: 4px;
+    }
+    .empty { color: var(--muted); font-size: 13px; padding: 26px 6px; text-align: center; }
+    .bubble {
+      max-width: 86%; padding: 10px 13px; border-radius: 12px; font-size: 13.5px;
+      line-height: 1.45; border: 1px solid var(--border); background: #0b1220;
+    }
+    .bubble.caller { align-self: flex-end; border-color: rgba(96,165,250,.35); background: rgba(30,64,175,.2); }
+    .bubble.attacker { align-self: flex-start; border-color: rgba(239,68,68,.35); background: rgba(127,29,29,.22); }
+    .bubble.coach { align-self: flex-start; border-color: rgba(34,197,94,.4); background: rgba(6,78,59,.25); }
+    .bubble.operator { align-self: flex-start; border-color: rgba(167,139,250,.35); background: rgba(76,29,149,.2); }
+    .bubble .role { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 4px; }
+    .events {
+      margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px;
+      max-height: 150px; overflow-y: auto; font-size: 12px; color: var(--muted);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .event b { color: #cbd5e1; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      font-size: 11px; padding: 5px 8px; border-radius: 999px; background: #0b1220;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip.red { color: #fca5a5; border-color: rgba(239,68,68,.4); }
+    .chip.green { color: #86efac; border-color: rgba(34,197,94,.4); }
+    a { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">R</div>
+      <div>
+        <h1>RedLine</h1>
+        <div class="sub">Enterprise Voice Red-Teaming NPC · live opt-in vishing drills</div>
+      </div>
+    </div>
+    <div class="pill" id="conn-pill">Dashboard socket: connecting…</div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Call Me Now</h2>
+      <label for="phone">Test phone number (E.164)</label>
+      <input id="phone" type="tel" placeholder="+15551234567" autocomplete="tel" />
+      <label for="scenario">Drill scenario</label>
+      <select id="scenario"></select>
+
+      <div class="opt-in">
+        <input id="opt-in" type="checkbox" />
+        <span>
+          I confirm this number is mine or I have explicit permission to test it.
+          I understand this is an authorized RedLine red-team drill with fake traps,
+          and I can say <b>“abort drill”</b> at any time.
+        </span>
+      </div>
+
+      <button id="call-btn" type="button">Call Me Now</button>
+      <div class="status" id="status"></div>
+
+      <div class="phases" id="phases">
+        <div class="phase" data-phase="BRIEFING">BRIEFING</div>
+        <div class="phase" data-phase="PRETEXT">PRETEXT</div>
+        <div class="phase" data-phase="TRAP">TRAP</div>
+        <div class="phase" data-phase="MASK_DROP">MASK_DROP</div>
+      </div>
+
+      <div class="chips" id="chips">
+        <span class="chip">Safe words: “abort drill” / “stop simulation”</span>
+      </div>
+
+      <div class="meta" id="meta">
+        <div><b>Phase:</b> <span id="meta-phase">idle</span></div>
+        <div><b>Scenario:</b> <span id="meta-scenario">—</span></div>
+        <div><b>Tactic:</b> <span id="meta-tactic">—</span></div>
+        <div><b>Outcome:</b> <span id="meta-outcome">—</span></div>
+        <div><b>Caller:</b> <span id="meta-caller">—</span></div>
+      </div>
+
+      <div class="events" id="events"></div>
+    </section>
+
+    <section class="card">
+      <h2>Live transcript &amp; activity</h2>
+      <div class="transcript" id="transcript">
+        <div class="empty" id="empty">Waiting for a drill call. Tick opt-in and press “Call Me Now”, or dial your Twilio number to start the BRIEFING menu.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const transcriptEl = $("transcript");
+    const eventsEl = $("events");
+    const statusEl = $("status");
+    const callBtn = $("call-btn");
+    const connPill = $("conn-pill");
+    let ws = null;
+
+    function addEvent(text) {
+      const row = document.createElement("div");
+      const now = new Date().toLocaleTimeString();
+      const timeEl = document.createElement("b");
+      timeEl.textContent = now;
+      row.appendChild(timeEl);
+      row.appendChild(document.createTextNode(" · " + text));
+      eventsEl.prepend(row);
+      while (eventsEl.children.length > 60) eventsEl.removeChild(eventsEl.lastChild);
+    }
+
+    function setStatus(text, kind = "") {
+      statusEl.textContent = text;
+      statusEl.className = "status " + kind;
+    }
+
+    function addBubble(role, text) {
+      const empty = $("empty");
+      if (empty) empty.remove();
+      const bubble = document.createElement("div");
+      bubble.className = "bubble " + role;
+      const label = document.createElement("div");
+      label.className = "role";
+      label.textContent = role;
+      const body = document.createElement("div");
+      body.textContent = text;
+      bubble.appendChild(label);
+      bubble.appendChild(body);
+      transcriptEl.appendChild(bubble);
+      transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    }
+
+    function setPhase(phase) {
+      const order = ["BRIEFING", "PRETEXT", "TRAP", "MASK_DROP"];
+      const idx = order.indexOf(phase);
+      document.querySelectorAll(".phase").forEach((el, i) => {
+        el.classList.toggle("active", el.dataset.phase === phase);
+        el.classList.toggle("done", idx >= 0 && i < idx);
+      });
+      $("meta-phase").textContent = phase || "idle";
+    }
+
+    function handleEvent(evt) {
+      switch (evt.type) {
+        case "hello":
+          connPill.textContent = evt.dry_run ? "Dashboard socket: live (dry-run)" : "Dashboard socket: live";
+          connPill.className = "pill live";
+          break;
+        case "transcript":
+          addBubble(evt.role || "attacker", evt.text || "");
+          break;
+        case "phase":
+          setPhase(evt.phase);
+          if (evt.scenario_label) $("meta-scenario").textContent = evt.scenario_label;
+          if (evt.tactic) $("meta-tactic").textContent = evt.tactic;
+          if (evt.outcome && evt.outcome !== "PENDING") $("meta-outcome").textContent = evt.outcome;
+          if (evt.caller) $("meta-caller").textContent = evt.caller;
+          addEvent(`Phase → ${evt.phase}${evt.scenario_label ? " · " + evt.scenario_label : ""}`);
+          break;
+        case "trap":
+          addEvent(`Trap fired: ${evt.trap_type}${evt.sms_sent ? " · watermarked SMS sent" : ""}${evt.dry_run ? " (dry-run)" : ""}`);
+          break;
+        case "dtmf_progress":
+          addEvent(`DTMF keypad input: ${evt.digits_entered}/${evt.required} digits (masked)`);
+          break;
+        case "mask_drop":
+          setPhase("MASK_DROP");
+          $("meta-outcome").textContent = evt.outcome;
+          addEvent(`MASK_DROP · ${evt.outcome} · voice swapped: ${evt.voice_swapped ? "yes" : "no"}`);
+          break;
+        case "outcome":
+          $("meta-outcome").textContent = evt.outcome;
+          addEvent(`Scorecard ${evt.scorecard_sent ? "sent" : "not sent"} · outcome ${evt.outcome}`);
+          break;
+        case "interrupt":
+          addEvent("Caller barged in — attacker pivoting tactic");
+          break;
+        case "outbound":
+          addEvent(`Outbound drill requested: ${evt.scenario_label} → ${evt.to_masked} (${evt.call_sid})`);
+          break;
+        case "call_ended":
+          addEvent(`Call ended · phase ${evt.phase || "—"} · outcome ${evt.outcome || "—"}`);
+          setPhase(evt.phase || "BRIEFING");
+          break;
+        default:
+          break;
+      }
+    }
+
+    function connect() {
+      const proto = location.protocol === "https:" ? "wss://" : "ws://";
+      ws = new WebSocket(proto + location.host + "/ws/dashboard");
+      ws.onopen = () => {
+        connPill.textContent = "Dashboard socket: live";
+        connPill.className = "pill live";
+      };
+      ws.onmessage = (msg) => {
+        try { handleEvent(JSON.parse(msg.data)); } catch (_) {}
+      };
+      ws.onclose = () => {
+        connPill.textContent = "Dashboard socket: reconnecting…";
+        connPill.className = "pill warn";
+        setTimeout(connect, 1500);
+      };
+      ws.onerror = () => { try { ws.close(); } catch (_) {} };
+    }
+
+    async function loadScenarios() {
+      try {
+        const res = await fetch("/api/scenarios");
+        const data = await res.json();
+        const select = $("scenario");
+        select.innerHTML = "";
+        (data.scenarios || []).forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.key;
+          opt.textContent = `${s.digit} · ${s.title}`;
+          select.appendChild(opt);
+        });
+      } catch (_) {
+        $("scenario").innerHTML = '<option value="it_security">Marcus from IT Security</option>';
+      }
+    }
+
+    callBtn.addEventListener("click", async () => {
+      const phone = $("phone").value.trim();
+      const scenario = $("scenario").value;
+      const optIn = $("opt-in").checked;
+      if (!phone) { setStatus("Enter a phone number first.", "err"); return; }
+      if (!optIn) { setStatus("Explicit opt-in confirmation is required.", "err"); return; }
+      callBtn.disabled = true;
+      setStatus("Placing drill call…");
+      try {
+        const res = await fetch("/api/call-me", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, scenario, opt_in: optIn }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setStatus(data.error || "Request failed.", "err");
+        } else {
+          setStatus(`Calling ${data.to_masked} · ${data.call_sid}`, "ok");
+          addEvent(`Outbound call placed · ${data.call_sid}`);
+        }
+      } catch (err) {
+        setStatus("Network error while requesting the call.", "err");
+      } finally {
+        callBtn.disabled = false;
+      }
+    });
+
+    loadScenarios();
+    connect();
+  </script>
+</body>
+</html>
